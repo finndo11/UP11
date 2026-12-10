@@ -1,0 +1,152 @@
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+ANALYZE
+================================================================
+ПЛАН ЗАПРОСА A (после индексов)
+Активные заказы за период с JOIN до клиента/устройства/сотрудника
+Фильтр: is_active_state + диапазон received_date
+================================================================
+                                                                                                                                 QUERY PLAN                                                                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=1.52..43.25 rows=50 width=143) (actual time=0.181..0.249 rows=50 loops=1)
+   Output: o.order_number, os.name, o.received_date, o.planned_completion_date, ((((c.last_name)::text || ' '::text) || (c.first_name)::text)), ((((d.brand)::text || ' '::text) || (d.model)::text)), ((((e.last_name)::text || ' '::text) || (e.first_name)::text))
+   Buffers: shared hit=207
+   ->  Incremental Sort  (cost=1.52..1292.63 rows=1547 width=143) (actual time=0.180..0.244 rows=50 loops=1)
+         Output: o.order_number, os.name, o.received_date, o.planned_completion_date, ((((c.last_name)::text || ' '::text) || (c.first_name)::text)), ((((d.brand)::text || ' '::text) || (d.model)::text)), ((((e.last_name)::text || ' '::text) || (e.first_name)::text))
+         Sort Key: o.received_date DESC, o.order_number
+         Presorted Key: o.received_date
+         Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 33kB  Peak Memory: 33kB
+         Buffers: shared hit=207
+         ->  Nested Loop  (cost=0.72..1223.01 rows=1547 width=143) (actual time=0.039..0.225 rows=51 loops=1)
+               Output: o.order_number, os.name, o.received_date, o.planned_completion_date, (((c.last_name)::text || ' '::text) || (c.first_name)::text), (((d.brand)::text || ' '::text) || (d.model)::text), (((e.last_name)::text || ' '::text) || (e.first_name)::text)
+               Inner Unique: true
+               Buffers: shared hit=207
+               ->  Nested Loop  (cost=0.58..1163.47 rows=1547 width=99) (actual time=0.035..0.190 rows=51 loops=1)
+                     Output: o.order_number, o.received_date, o.planned_completion_date, o.employee_id, os.name, d.brand, d.model, c.last_name, c.first_name
+                     Inner Unique: true
+                     Buffers: shared hit=199
+                     ->  Nested Loop  (cost=0.43..1115.11 rows=1547 width=80) (actual time=0.033..0.157 rows=51 loops=1)
+                           Output: o.order_number, o.received_date, o.planned_completion_date, o.employee_id, os.name, d.brand, d.model, d.client_id
+                           Inner Unique: true
+                           Buffers: shared hit=173
+                           ->  Nested Loop  (cost=0.29..1072.27 rows=1547 width=63) (actual time=0.024..0.108 rows=51 loops=1)
+                                 Output: o.order_number, o.received_date, o.planned_completion_date, o.device_id, o.employee_id, os.name
+                                 Inner Unique: true
+                                 Join Filter: (os.status_id = o.status_id)
+                                 Rows Removed by Join Filter: 174
+                                 Buffers: shared hit=129
+                                 ->  Index Scan Backward using idx_orders_received_date on sc.orders o  (cost=0.29..986.14 rows=3094 width=48) (actual time=0.010..0.052 rows=126 loops=1)
+                                       Output: o.order_id, o.order_number, o.device_id, o.status_id, o.received_date, o.planned_completion_date, o.actual_completion_date, o.employee_id, o.description, o.created_at
+                                       Index Cond: ((o.received_date >= '2026-06-01 00:00:00'::timestamp without time zone) AND (o.received_date < '2026-12-08 00:00:00'::timestamp without time zone))
+                                       Buffers: shared hit=128
+                                 ->  Materialize  (cost=0.00..1.05 rows=2 width=19) (actual time=0.000..0.000 rows=2 loops=126)
+                                       Output: os.name, os.status_id
+                                       Buffers: shared hit=1
+                                       ->  Seq Scan on sc.order_statuses os  (cost=0.00..1.04 rows=2 width=19) (actual time=0.006..0.007 rows=2 loops=1)
+                                             Output: os.name, os.status_id
+                                             Filter: os.is_active_state
+                                             Rows Removed by Filter: 2
+                                             Buffers: shared hit=1
+                           ->  Memoize  (cost=0.15..0.17 rows=1 width=33) (actual time=0.001..0.001 rows=1 loops=51)
+                                 Output: d.brand, d.model, d.device_id, d.client_id
+                                 Cache Key: o.device_id
+                                 Cache Mode: logical
+                                 Hits: 29  Misses: 22  Evictions: 0  Overflows: 0  Memory Usage: 4kB
+                                 Buffers: shared hit=44
+                                 ->  Index Scan using devices_pkey on sc.devices d  (cost=0.14..0.16 rows=1 width=33) (actual time=0.001..0.001 rows=1 loops=22)
+                                       Output: d.brand, d.model, d.device_id, d.client_id
+                                       Index Cond: (d.device_id = o.device_id)
+                                       Buffers: shared hit=44
+                     ->  Memoize  (cost=0.15..0.56 rows=1 width=35) (actual time=0.000..0.000 rows=1 loops=51)
+                           Output: c.last_name, c.first_name, c.client_id
+                           Cache Key: d.client_id
+                           Cache Mode: logical
+                           Hits: 38  Misses: 13  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                           Buffers: shared hit=26
+                           ->  Index Scan using clients_pkey on sc.clients c  (cost=0.14..0.55 rows=1 width=35) (actual time=0.001..0.001 rows=1 loops=13)
+                                 Output: c.last_name, c.first_name, c.client_id
+                                 Index Cond: (c.client_id = d.client_id)
+                                 Buffers: shared hit=26
+               ->  Memoize  (cost=0.14..0.16 rows=1 width=35) (actual time=0.000..0.000 rows=1 loops=51)
+                     Output: e.last_name, e.first_name, e.employee_id
+                     Cache Key: o.employee_id
+                     Cache Mode: logical
+                     Hits: 47  Misses: 4  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                     Buffers: shared hit=8
+                     ->  Index Scan using employees_pkey on sc.employees e  (cost=0.13..0.15 rows=1 width=35) (actual time=0.001..0.001 rows=1 loops=4)
+                           Output: e.last_name, e.first_name, e.employee_id
+                           Index Cond: (e.employee_id = o.employee_id)
+                           Buffers: shared hit=8
+ Planning:
+   Buffers: shared hit=241 read=4
+ Planning Time: 0.908 ms
+ Execution Time: 0.285 ms
+(73 rows)
+
+
+================================================================
+ПЛАН ЗАПРОСА B (после индексов)
+Просроченные активные заказы: фильтр status (is_active_state)
+AND planned_completion_date < now()
+================================================================
+                                                                                                                         QUERY PLAN                                                                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=863.92..875.87 rows=4780 width=115) (actual time=6.256..6.486 rows=4755 loops=1)
+   Output: o.order_number, os.name, ((((c.last_name)::text || ' '::text) || (c.first_name)::text)), ((((d.brand)::text || ' '::text) || (d.model)::text)), o.received_date, o.planned_completion_date, ((CURRENT_DATE - (o.planned_completion_date)::date))
+   Sort Key: o.planned_completion_date
+   Sort Method: quicksort  Memory: 768kB
+   Buffers: shared hit=225
+   ->  Hash Join  (cost=4.19..571.79 rows=4780 width=115) (actual time=0.035..5.065 rows=4755 loops=1)
+         Output: o.order_number, os.name, (((c.last_name)::text || ' '::text) || (c.first_name)::text), (((d.brand)::text || ' '::text) || (d.model)::text), o.received_date, o.planned_completion_date, (CURRENT_DATE - (o.planned_completion_date)::date)
+         Inner Unique: true
+         Hash Cond: (d.client_id = c.client_id)
+         Buffers: shared hit=225
+         ->  Hash Join  (cost=2.74..471.49 rows=4780 width=72) (actual time=0.018..3.485 rows=4755 loops=1)
+               Output: o.order_number, o.received_date, o.planned_completion_date, os.name, d.brand, d.model, d.client_id
+               Inner Unique: true
+               Hash Cond: (o.device_id = d.device_id)
+               Buffers: shared hit=224
+               ->  Hash Join  (cost=1.06..455.50 rows=4780 width=55) (actual time=0.007..2.660 rows=4755 loops=1)
+                     Output: o.order_number, o.received_date, o.planned_completion_date, o.device_id, os.name
+                     Inner Unique: true
+                     Hash Cond: (o.status_id = os.status_id)
+                     Buffers: shared hit=223
+                     ->  Seq Scan on sc.orders o  (cost=0.00..402.75 rows=9559 width=40) (actual time=0.002..1.552 rows=10679 loops=1)
+                           Output: o.order_id, o.order_number, o.device_id, o.status_id, o.received_date, o.planned_completion_date, o.actual_completion_date, o.employee_id, o.description, o.created_at
+                           Filter: ((o.planned_completion_date IS NOT NULL) AND (o.planned_completion_date < now()))
+                           Rows Removed by Filter: 1371
+                           Buffers: shared hit=222
+                     ->  Hash  (cost=1.04..1.04 rows=2 width=19) (actual time=0.002..0.003 rows=2 loops=1)
+                           Output: os.name, os.status_id
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=1
+                           ->  Seq Scan on sc.order_statuses os  (cost=0.00..1.04 rows=2 width=19) (actual time=0.001..0.002 rows=2 loops=1)
+                                 Output: os.name, os.status_id
+                                 Filter: os.is_active_state
+                                 Rows Removed by Filter: 2
+                                 Buffers: shared hit=1
+               ->  Hash  (cost=1.30..1.30 rows=30 width=33) (actual time=0.010..0.010 rows=30 loops=1)
+                     Output: d.brand, d.model, d.device_id, d.client_id
+                     Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on sc.devices d  (cost=0.00..1.30 rows=30 width=33) (actual time=0.001..0.004 rows=30 loops=1)
+                           Output: d.brand, d.model, d.device_id, d.client_id
+                           Buffers: shared hit=1
+         ->  Hash  (cost=1.20..1.20 rows=20 width=35) (actual time=0.011..0.011 rows=20 loops=1)
+               Output: c.last_name, c.first_name, c.client_id
+               Buckets: 1024  Batches: 1  Memory Usage: 10kB
+               Buffers: shared hit=1
+               ->  Seq Scan on sc.clients c  (cost=0.00..1.20 rows=20 width=35) (actual time=0.004..0.006 rows=20 loops=1)
+                     Output: c.last_name, c.first_name, c.client_id
+                     Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.234 ms
+ Execution Time: 6.669 ms
+(52 rows)
+
